@@ -352,13 +352,13 @@ def ld(graph):
 
 def stay():
     home = PLACES["home"]
-    return [{"@type": "WebSite", "@id": SITE_URL + "#site", "url": SITE_URL, "name": "Caffeine Villas", "inLanguage": "en-IN", "publisher": {"@id": STAY_ID}},
-            {"@type": "LodgingBusiness", "@id": STAY_ID, "name": "Caffeine Villas", "description": plain(COPY["meta_desc"]), "url": SITE_URL,
+    return [{"@type": "WebSite", "@id": SITE_URL + "#site", "url": SITE_URL, "name": "Caffeine Villas", "alternateName": "Caffeine Villa", "inLanguage": "en-IN", "publisher": {"@id": STAY_ID}},
+            {"@type": "LodgingBusiness", "@id": STAY_ID, "name": "Caffeine Villas", "alternateName": "Caffeine Villa", "slogan": "Where every morning is a fresh brew", "description": plain(COPY["meta_desc"]), "url": SITE_URL,
              "image": [SITE_URL + "assets/share.jpg"] + [photo_url(h["photo"]) for h in HOMES], "logo": SITE_URL + "assets/icons/icon-512.png",
              "telephone": "+919108121723", "email": MAIL,
-             "address": {"@type": "PostalAddress", "streetAddress": "Caffeine Villa Road, Varadoor", "addressLocality": "Kaniyambetta",
+             "address": {"@type": "PostalAddress", "streetAddress": "Caffeine Villa Road, Varadoor", "addressLocality": "Kaniyambetta, Wayanad",
                          "addressRegion": "Kerala", "postalCode": "673591", "addressCountry": "IN"},
-             "geo": {"@type": "GeoCoordinates", "latitude": home["lat"], "longitude": home["lon"]}, "hasMap": MAPS,
+             "geo": {"@type": "GeoCoordinates", "latitude": home["lat"], "longitude": home["lon"]}, "hasMap": MAPS, "containedInPlace": {"@type": "AdministrativeArea", "name": "Wayanad, Kerala"},
              "sameAs": [f"https://www.instagram.com/{INSTA}/"], "foundingDate": "2019", "checkinTime": "12:00", "checkoutTime": "10:00",
              "petsAllowed": False, "numberOfRooms": sum(int(h["facts"][0][0]) for h in HOMES),
              "amenityFeature": [{"@type": "LocationFeatureSpecification", "name": f, "value": True} for f in FEATURES],
