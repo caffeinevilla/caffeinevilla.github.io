@@ -23,9 +23,9 @@ DOMAIN = "caffeinevilla.in"
 TEXT = {".html", ".css", ".js", ".webmanifest", ".svg"}
 # Not used by the pages, but they go along so that the repository alone is enough to change the site: the guide,
 # the generators with the words they print, and the two data files the generators read.
-SOURCE = ["README.md", "img/photos/manifest.json", "data/places.json", "tools/copy.json", "tools/tours.json", "tools/build_content.py",
-          "tools/build_tour.py", "tools/build_publish.py", "tools/faststart.py", "tools/compose.ps1", "tools/serve.py",
-          "tools/github-workflow-gallery-list.yml"]
+SOURCE = ["README.md", "img/photos/manifest.json", "data/places.json", "data/site.json", "data/reviews.json", "tools/copy.json", "tools/tours.json",
+          "tools/tour-cuts.json", "tools/build_content.py", "tools/build_tour.py", "tools/build_publish.py", "tools/faststart.py", "tools/compose.ps1",
+          "tools/serve.py", "tools/github-workflow-gallery-list.yml", "tools/apply_uploads.py", "tools/gallery_index.py"]
 
 NOT_FOUND = """<!doctype html>
 <html lang="en">
@@ -75,7 +75,7 @@ def refs(rel):
     base = os.path.dirname(rel)
     found = set()
     if ext == ".html":
-        found |= set(re.findall(r'(?:href|src|poster)="([^"#?]+)"', s))
+        found |= set(re.findall(r'(?:href|src|poster|data-src|data-fallback)="([^"#?]+)"', s))
         for ss in re.findall(r'srcset="([^"]+)"', s):
             found |= {c.strip().split(" ")[0] for c in ss.split(",")}
         found |= set(re.findall(r"url\(['\"]?([^'\")]+)['\"]?\)", s))
@@ -96,14 +96,31 @@ def refs(rel):
     return out
 
 
+def retarget(f, url, repo, trial):
+    """The page is written for https://caffeinevilla.in/ ; point its absolute addresses at wherever this copy will live."""
+    page = io.open(f, encoding="utf-8").read().replace(f"https://{DOMAIN}/", url)
+    if repo:                                                # the gallery lists its photo folders from this repository instead
+        page = re.sub(r'(<meta name="gallery-source" content=")[^"]*', lambda m: m.group(1) + repo, page)
+    if trial:                                               # a copy to try out must not be listed by search engines
+        page, n = re.subn(r'<meta name="robots" content="[^"]*">', '<meta name="robots" content="noindex">', page)
+        assert n == 1, f
+    io.open(f, "w", encoding="utf-8", newline="\n").write(page)
+
+
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--url", default=f"https://{DOMAIN}/", help="public address the folder will be served at, with the trailing slash")
     ap.add_argument("--out", default=OUT, help="folder to write")
     ap.add_argument("--repo", default="", help="owner/name@branch of the repository that serves the site: the photo gallery reads its folder list from it")
     ap.add_argument("--trial", action="store_true", help="a copy for trying out: no CNAME, no sitemap, and marked noindex")
+    ap.add_argument("--pages", nargs="+", metavar="PAGE", help="only point these pages, in place, at --url/--repo/--trial: for a "
+                    "repository that was published by this script and had a page regenerated in it (the admin's rebuild)")
     args = ap.parse_args()
     URL = args.url if args.url.endswith("/") else args.url + "/"
+    if args.pages:
+        for p in args.pages:
+            retarget(os.path.join(SITE, p), URL, args.repo, args.trial)
+        sys.exit(0)
     BASE = urlparse(URL).path or "/"                       # "/" for a domain root, "/name/" for a project site
     OUT = os.path.normpath(os.path.abspath(args.out))
     need, queue, missing = set(), ["index.html"], []
@@ -139,16 +156,8 @@ if __name__ == "__main__":
         os.makedirs(os.path.dirname(dst), exist_ok=True)
         shutil.copyfile(os.path.join(SITE, rel), dst)
         total += os.path.getsize(dst)
-    # the page is written for https://caffeinevilla.in/ ; point its absolute addresses at wherever this copy will live
     for rel in sorted(r for r in need if r.endswith(".html")):
-        f = os.path.join(OUT, rel)
-        page = io.open(f, encoding="utf-8").read().replace(f"https://{DOMAIN}/", URL)
-        if args.repo:                                       # the gallery lists its photo folders from this repository instead
-            page = re.sub(r'(<meta name="gallery-source" content=")[^"]*', lambda m: m.group(1) + args.repo, page)
-        if args.trial:                                      # a copy to try out must not be listed by search engines
-            page, n = re.subn(r'<meta name="robots" content="[^"]*">', '<meta name="robots" content="noindex">', page)
-            assert n == 1, rel
-        io.open(f, "w", encoding="utf-8", newline="\n").write(page)
+        retarget(os.path.join(OUT, rel), URL, args.repo, args.trial)
     man = os.path.join(OUT, "site.webmanifest")
     manifest = io.open(man, encoding="utf-8").read().replace('"start_url": "/"', f'"start_url": "{BASE}"')     # read first: opening to write empties it
     io.open(man, "w", encoding="utf-8", newline="\n").write(manifest)
