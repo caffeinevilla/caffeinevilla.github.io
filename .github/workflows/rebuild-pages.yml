@@ -1,15 +1,15 @@
 # Rebuilds the pages on a branch the site admin saved to, so its pull request carries the finished pages.
 #
 # The site admin (kept in its own repository) changes only the data files (words, places, contact, photo strips,
-# reviews) and gallery files, and puts uploaded photos in admin-uploads/. This turns the uploads into the site's photo
-# files, rebuilds the five pages from the data files, refreshes the gallery list, and commits the result to the same
-# branch. Merging the pull request then publishes everything together. It runs only on the admin's cms/* branches,
-# never on master.
+# reviews), the photo list, and the finished photo files it makes itself (strip and gallery photos, as WebP, with no
+# camera data; the uploaded originals are never committed). This rebuilds the five pages from the data files,
+# refreshes the gallery list, and commits the result to the same branch. Merging the pull request then publishes
+# everything together. It runs only on the admin's cms/* branches, never on master.
 name: Rebuild pages
 on:
   push:
     branches: ['cms/**']
-    paths: ['tools/copy.json', 'tools/tours.json', 'data/places.json', 'data/site.json', 'admin-uploads/**', 'gallery/**']
+    paths: ['tools/copy.json', 'tools/tours.json', 'data/places.json', 'data/site.json', 'img/photos/manifest.json', 'gallery/**']
 permissions:
   contents: write
 concurrency:
@@ -25,11 +25,6 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Install Pillow (for uploaded photos)
-        if: hashFiles('admin-uploads/jobs.json') != ''
-        run: pip install pillow
-      - name: Make uploaded photos into the site's files
-        run: python tools/apply_uploads.py
       - name: Build the home pages, the main page and the Around page from the data files
         run: |
           python tools/build_tour.py --text
