@@ -1,0 +1,42 @@
+# Rebuilds the pages on a branch the site admin saved to, so its pull request carries the finished pages.
+#
+# The site admin (kept in its own repository) changes only the data files (words, places, contact, photo strips,
+# reviews), the photo list, and the finished photo files it makes itself (strip and gallery photos, as WebP, with no
+# camera data; the uploaded originals are never committed). This rebuilds the five pages from the data files,
+# refreshes the gallery list, and commits the result to the same branch. Merging the pull request then publishes
+# everything together. It runs only on the admin's cms/* branches, never on master.
+name: Rebuild pages
+on:
+  push:
+    branches: ['cms/**']
+    paths: ['tools/copy.json', 'tools/tours.json', 'data/places.json', 'data/site.json', 'img/photos/manifest.json', 'gallery/**']
+permissions:
+  contents: write
+concurrency:
+  group: rebuild-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  rebuild:
+    runs-on: ubuntu-latest
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'   # no __pycache__ for "git add -A" to pick up
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Build the home pages, the main page and the Around page from the data files
+        run: |
+          python tools/build_tour.py --text
+          python tools/build_content.py
+      - name: Refresh the gallery list
+        run: python tools/gallery_index.py
+      - name: Commit what changed
+        run: |
+          git config user.name "rebuild-pages"
+          git config user.email "actions@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then echo "nothing to commit"; exit 0; fi
+          git commit -m "Rebuild the pages from the admin's changes"
+          git pull --rebase origin "${GITHUB_REF_NAME}"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
